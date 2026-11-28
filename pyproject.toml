@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "psychotropic"
 description = "A Discord bot built for harm reduction and chemistry."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.14"
 license = {file = "LICENSE"}
 version = "0.0.1"
 keywords = []
@@ -25,7 +25,7 @@ dependencies = [
   "discord-py~=2.0",
   "httpx~=0.23",
   "mistune~=3.0",
-  "pillow~=12.2",
+  "pillow~=13.0",
   "tomli~=2.3", # Required for babel to read pyproject.toml on py < 3.11
 ]
 
@@ -46,13 +46,13 @@ select = ["E", "F", "UP", "B", "SIM"]
 ignore = ["UP032", "UP031", "B905"]
 
 [tool.ty.rules]
-invalid-method-override = "warn"
+incompatible-method-override = "warn"
 
 [[tool.ty.overrides]]
 include = ["psychotropic/cogs/games/**"]
 
 [tool.ty.overrides.rules]
-unresolved-attribute = "warn"
+missing-attribute = "warn"
 
 [tool.ty.analysis]
 allowed-unresolved-imports = ["psychotropic.providers.**"]
