@@ -1,5 +1,6 @@
 import asyncio as aio
 from collections.abc import Iterable
+from difflib import get_close_matches
 from io import BytesIO
 from operator import itemgetter
 from urllib.parse import quote
@@ -7,7 +8,7 @@ from urllib.parse import quote
 from aiohttp import ClientError, ClientSession, ClientTimeout
 from PIL import Image
 
-from psychotropic.utils import batched
+from psychotropic.utils import batched, unformat
 
 PILColor = float | tuple[float, ...] | str | None
 
@@ -26,10 +27,12 @@ class PNWikiApi:
 
     def __init__(self, session: ClientSession):
         self.session = session
+        self._names: list[str] | None = None
+        self._common_names: dict[str, str] | None = None
+        self._unformat_common_names: dict[str, str] | None = None
 
     async def _post_graphql(self, query: str, **kwargs):
         """Post a GraphQL query to Bitfrost, the PNWiki API."""
-
         if isinstance(timeout := kwargs.get("timeout"), float):
             kwargs["timeout"] = ClientTimeout(total=timeout)
 
@@ -41,16 +44,61 @@ class PNWikiApi:
         ) as r:
             return await r.json()
 
-    async def list_substances(self, **kwargs):
-        data = await self._post_graphql("""
-            {
-                substances(limit: 1000) {
-                    name
+    async def list_substances(self):
+        """List all substances base names avalaible. This is cached per API instance."""
+        if self._names is None:
+            data = await self._post_graphql("""
+                {
+                    substances(limit: 1000) {
+                        name
+                    }
                 }
-            }
-        """)
+            """)
 
-        return list(map(itemgetter("name"), data["data"]["substances"]))
+            self._names = list(map(itemgetter("name"), data["data"]["substances"]))
+
+        return self._names
+
+    async def list_common_names(self):
+        """List all substances common names and map them to base names. This is cached
+        per API instance."""
+        if self._common_names is None:
+            data = await self._post_graphql("""
+                {
+                    substances(limit: 1000) {
+                        name
+                        commonNames
+                    }
+                }
+            """)
+
+            self._common_names = {}
+
+            for substance in data["data"]["substances"]:
+                name = substance["name"]
+
+                # Bifrost sometimes return null for this field
+                if substance["commonNames"]:
+                    self._common_names |= {
+                        alias: name for alias in substance["commonNames"]
+                    }
+
+                self._common_names[name] = name
+
+        return self._common_names
+
+    async def find_common_names(self, query: str, count: int = 25):
+        """Perform a search amongst substance common names."""
+        if self._unformat_common_names is None:
+            self._unformat_common_names = {
+                unformat(name): name for name in await self.list_common_names()
+            }
+
+        matches = get_close_matches(
+            unformat(query), self._unformat_common_names.keys(), n=count
+        )
+
+        return [self._unformat_common_names[match] for match in matches]
 
     async def get_substance(self, query: str, **kwargs):
         query = (
@@ -59,6 +107,25 @@ class PNWikiApi:
                     substances(query: "%s", limit: 1) {
                         name
                         url
+                        roas {
+                            name
+                            dose {
+                                units
+                                threshold
+                                light { min max }
+                                common { min max }
+                                strong { min max }
+                                heavy
+                            }
+                            duration {
+                                total { min max units }
+                                onset { min max units }
+                                comeup { min max units }
+                                peak { min max units }
+                                offset { min max units }
+                                afterglow { min max units }
+                            }
+                        }
                         class {
                             chemical
                             psychoactive

@@ -11,7 +11,7 @@ log = logging.getLogger(__name__)
 
 EXTENSIONS = [
     "psychotropic.cogs.admin",
-    "psychotropic.cogs.factsheets",
+    "psychotropic.cogs.harmreduction",
     "psychotropic.cogs.science",
     "psychotropic.cogs.games",
     "psychotropic.cogs.games.structure",
